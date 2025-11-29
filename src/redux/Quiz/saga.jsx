@@ -34,8 +34,8 @@ function* fetchQuizzesSaga(action) {
   try {
     const language = action.payload.language;
     const data = yield call(getQuizzesByLanguage, language);
-    const normalized = normalizeQuestions(language, data);
-    yield put(fetchQuizzesSuccess(normalized));
+    // Don't normalize - preserve the quiz structure for type selection
+    yield put(fetchQuizzesSuccess(data));
   } catch (error) {
     let message = "Fetch quizzes failed";
     if (isAxiosError(error)) {

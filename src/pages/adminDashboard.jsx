@@ -7,89 +7,58 @@ import { questionBank } from "../data/questionBank";
 import { publishQuizRequest } from "../redux/Quiz/action";
 import { useToast } from "../hooks/use-toast";
 
+const questionTypes = ["mcq", "truefalse", "mixed"];
+
 export default function Dashboard() {
   const dispatch = useDispatch();
   const { toast } = useToast();
   const [selectedLanguage, setSelectedLanguage] = useState("");
   const [selectedType, setSelectedType] = useState("");
 
-  const questionTypes = ["mcq", "truefalse", "mixed"];
-
   const { quiz, loading, error } = useSelector((state) => state.quiz);
   const prevLoadingRef = useRef(loading);
-  const hasPublishedRef = useRef(false);
 
   useEffect(() => {
     if (prevLoadingRef.current && !loading && quiz) {
-      toast({
-        title: "Success",
-        description: "Quiz published successfully!",
-        variant: "default",
+      toast({ title: "Success", description: "Quiz published successfully!" });
+    }
+    if (error && !loading && prevLoadingRef.current) {
+      toast({ 
+        title: "Error", 
+        description: typeof error === 'string' ? error : error?.message || 'Failed to publish quiz',
+        variant: "destructive" 
       });
-      hasPublishedRef.current = true;
     }
     prevLoadingRef.current = loading;
-  }, [quiz, loading, toast]);
-
-  useEffect(() => {
-    if (error && !loading && prevLoadingRef.current) {
-      const errorMessage = typeof error === 'string' 
-        ? error 
-        : error?.message || 'Failed to publish quiz';
-      toast({
-        title: "Error",
-        description: errorMessage,
-        variant: "destructive",
-      });
-    }
-  }, [error, loading, toast]);
-
-  const handleLanguageSelect = (lang) => {
-    setSelectedLanguage(lang);
-    setSelectedType("");
-  };
+  }, [quiz, loading, error, toast]);
 
   const handlePublish = () => {
-    if (selectedLanguage && selectedType) {
-      const transformedQuestions = questionBank[selectedLanguage][selectedType].map((question) => {
-        let correctAnswer;
-        if (question.type === "truefalse") {
-          correctAnswer = question.correctAnswer === 1 ? "true" : "false";
-        } else {
-          correctAnswer = String(question.correctAnswer);
-        }
+    if (!selectedLanguage || !selectedType) return;
+    
+    const transformedQuestions = questionBank[selectedLanguage][selectedType].map((question) => ({
+      questionText: question.text,
+      options: question.options || [],
+      correctAnswer: question.type === "truefalse" 
+        ? (question.correctAnswer === 1 ? "true" : "false")
+        : String(question.correctAnswer),
+      type: question.type === "mixed" ? "mcq" : question.type,
+    }));
 
-        // Map "mixed" type to "mcq" since server only accepts "mcq", "truefalse", or "text"
-        let questionType = question.type;
-        if (questionType === "mixed") {
-          questionType = "mcq";
-        }
-
-        return {
-          questionText: question.text,
-          options: question.options || [],
-          correctAnswer: correctAnswer,
-          type: questionType,
-        };
-      });
-
-      const quizData = {
-        title: `${selectedLanguage.toUpperCase()} ${selectedType.toUpperCase()} Quiz`,
-        language: selectedLanguage,
-        type: selectedType,
-        questions: transformedQuestions,
-      };
-      dispatch(publishQuizRequest(quizData));
-    }
+    dispatch(publishQuizRequest({
+      title: `${selectedLanguage.toUpperCase()} ${selectedType.toUpperCase()} Quiz`,
+      language: selectedLanguage,
+      type: selectedType,
+      questions: transformedQuestions,
+    }));
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-50 to-teal-50 dark:from-slate-900 dark:to-slate-800">
-      <header className="sticky top-0 z-40 border-b bg-card/80 backdrop-blur-sm">
+    <main className="min-h-screen bg-gradient-to-br from-purple-50 via-blue-50 to-teal-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+      <header className="sticky top-0 z-40 border-b border-purple-200/50 dark:border-purple-800/30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
         <div className="flex items-center justify-between px-6 py-4 max-w-7xl mx-auto">
-          <h1 className="text-2xl font-bold text-primary">QuizHub Dashboard</h1>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">QuizHub Dashboard</h1>
           <a href="/auth">
-            <Button variant="outline" size="sm" className="gap-2 bg-transparent">
+            <Button variant="outline" size="sm" className="gap-2 border-purple-300 dark:border-purple-600 text-purple-600 dark:text-purple-400">
               <LogOut size={18} />
               Logout
             </Button>
@@ -98,18 +67,19 @@ export default function Dashboard() {
       </header>
 
       <div className="max-w-5xl mx-auto px-6 py-8">
-        <Card className="p-6 mb-8">
-          <h2 className="text-xl font-semibold mb-4">Create Quiz</h2>
+        <Card className="p-6 mb-8 border-2 border-purple-200 dark:border-purple-800">
+          <h2 className="text-xl font-semibold mb-6 text-gray-800 dark:text-gray-100">Create Quiz</h2>
 
-          <div className="grid grid-cols-1 gap-4">
+          <div className="space-y-6">
             <div>
-              <div className="text-sm mb-2">Select language</div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">Select Language</label>
               <div className="flex flex-wrap gap-2">
                 {Object.keys(questionBank).map((lang) => (
                   <Button
                     key={lang}
                     variant={selectedLanguage === lang ? "default" : "outline"}
-                    onClick={() => handleLanguageSelect(lang)}
+                    onClick={() => { setSelectedLanguage(lang); setSelectedType(""); }}
+                    className={selectedLanguage === lang ? "bg-purple-600 hover:bg-purple-700" : "border-purple-300 dark:border-purple-600 text-purple-600 dark:text-purple-400"}
                   >
                     {lang.toUpperCase()}
                   </Button>
@@ -119,13 +89,14 @@ export default function Dashboard() {
 
             {selectedLanguage && (
               <div>
-                <div className="text-sm mb-2">Select question type</div>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">Select Question Type</label>
                 <div className="flex flex-wrap gap-2">
                   {questionTypes.map((type) => (
                     <Button
                       key={type}
                       variant={selectedType === type ? "default" : "outline"}
                       onClick={() => setSelectedType(type)}
+                      className={selectedType === type ? "bg-blue-600 hover:bg-blue-700" : "border-blue-300 dark:border-blue-600 text-blue-600 dark:text-blue-400"}
                     >
                       {type.toUpperCase()}
                     </Button>
@@ -135,44 +106,38 @@ export default function Dashboard() {
             )}
 
             {selectedLanguage && selectedType && (
-              <div className="mt-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-lg font-semibold">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
                     Questions – {selectedLanguage.toUpperCase()} ({selectedType})
                   </h3>
                   <Button 
                     onClick={handlePublish}
                     disabled={loading}
-                    className="bg-green-600 hover:bg-green-700 text-white disabled:opacity-50"
+                    className="bg-gradient-to-r from-green-600 to-teal-600 hover:from-green-700 hover:to-teal-700 text-white"
                   >
                     {loading ? "Publishing..." : "Publish"}
                   </Button>
                 </div>
 
-                <div className="space-y-3">
-                  {questionBank[selectedLanguage][selectedType].map(
-                    (question, index) => (
-                      <Card key={index} className="p-4">
-                        <p className="font-medium">
-                          {index + 1}. {question.text}
+                <div className="space-y-3 max-h-96 overflow-y-auto">
+                  {questionBank[selectedLanguage][selectedType].map((question, index) => (
+                    <Card key={index} className="p-4 border border-gray-200 dark:border-gray-700">
+                      <p className="font-medium text-gray-800 dark:text-gray-100">
+                        {index + 1}. {question.text}
+                      </p>
+                      {(question.type === "mcq" || question.type === "mixed") && (
+                        <ul className="ml-5 mt-2 list-disc text-sm text-gray-600 dark:text-gray-400">
+                          {question.options.map((opt, i) => <li key={i}>{opt}</li>)}
+                        </ul>
+                      )}
+                      {question.type === "truefalse" && (
+                        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                          ✔ Correct Answer: {question.correctAnswer === 1 ? "True" : "False"}
                         </p>
-
-                        {(question.type === "mcq" || question.type === "mixed") ? (
-                          <ul className="ml-5 mt-2 list-disc text-sm">
-                            {question.options.map((opt, i) => (
-                              <li key={i}>{opt}</li>
-                            ))}
-                          </ul>
-                        ) : null}
-
-                        {question.type === "truefalse" ? (
-                          <p className="mt-2 text-sm">
-                            ✔ Correct Answer: {question.correctAnswer === 1 ? "True" : "False"}
-                          </p>
-                        ) : null}
-                      </Card>
-                    )
-                  )}
+                      )}
+                    </Card>
+                  ))}
                 </div>
               </div>
             )}
