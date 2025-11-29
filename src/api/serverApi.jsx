@@ -19,7 +19,12 @@ export const loginUser = async (email, password) => {
 };
 
 export const publishQuiz = async (payload) => {
-  const res = await api.post("/quizzes/quiz", payload);
+  const token = localStorage.getItem("authToken");
+  const res = await api.post("/quizzes/quiz", payload, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
   return res.data;
 };
 
