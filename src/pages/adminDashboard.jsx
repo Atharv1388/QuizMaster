@@ -5,18 +5,33 @@ import { Button } from "../Layout/button";
 import { Card } from "../Layout/card";
 import { questionBank } from "../data/questionBank";
 import { publishQuizRequest } from "../redux/Quiz/action";
+import { logout } from "../redux/Auth/action";
 import { useToast } from "../hooks/use-toast";
+import { useNavigate } from "react-router-dom";
 
 const questionTypes = ["mcq", "truefalse", "mixed"];
 
 export default function Dashboard() {
   const dispatch = useDispatch();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [selectedLanguage, setSelectedLanguage] = useState("");
   const [selectedType, setSelectedType] = useState("");
 
   const { quiz, loading, error } = useSelector((state) => state.quiz);
   const prevLoadingRef = useRef(loading);
+
+  const handleLogout = () => {
+    // Clear localStorage
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("authRole");
+    
+    // Dispatch logout action
+    dispatch(logout());
+    
+    // Navigate to auth page
+    navigate("/auth");
+  };
 
   useEffect(() => {
     if (prevLoadingRef.current && !loading && quiz) {
@@ -57,12 +72,10 @@ export default function Dashboard() {
       <header className="sticky top-0 z-40 border-b border-purple-200/50 dark:border-purple-800/30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
         <div className="flex items-center justify-between px-6 py-4 max-w-7xl mx-auto">
           <h1 className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">QuizHub Dashboard</h1>
-          <a href="/auth">
-            <Button variant="outline" size="sm" className="gap-2 border-purple-300 dark:border-purple-600 text-purple-600 dark:text-purple-400">
-              <LogOut size={18} />
-              Logout
-            </Button>
-          </a>
+          <Button variant="outline" size="sm" onClick={handleLogout} className="gap-2 border-purple-300 dark:border-purple-600 text-purple-600 dark:text-purple-400">
+            <LogOut size={18} />
+            Logout
+          </Button>
         </div>
       </header>
 
